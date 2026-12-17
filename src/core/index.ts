@@ -33,8 +33,8 @@ const gameCore = async (): Promise<GameCore> => {
   return {
     gameView: app.canvas,
     move: (value) => store.addCommand({ value }),
-    async startLevel(file) {
-      await startLevel(file)
+    async startLevel(file, signal) {
+      await startLevel(file, signal)
       app.start()
     },
     pause() {

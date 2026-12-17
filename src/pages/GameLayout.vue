@@ -81,6 +81,7 @@
   music.preload = 'none'
   if (props.level.backgroundMusic) music.src = '/music/' + props.level.backgroundMusic
 
+  const lifetime = new AbortController()
   let game: GameCore
   let swipe: PointerEvent | undefined
 
@@ -133,11 +134,14 @@
   }
 
   function toMenu() {
-    router.replace({ name: 'Level' })
+    if (window.history.state?.back === '/levels') router.back()
+    else router.replace({ name: 'Level' })
   }
 
   async function load() {
-    ready.value = failed.value = false
+    game?.gameView.remove()
+    ready.value = false
+    failed.value = false
     menu.value = undefined
     try {
       const { default: createGameCore } = await import('@/core')
@@ -149,13 +153,14 @@
       game.setYouGoneOutsideHandler(async exists => {
         if (board.value && !exists) pause(MenuType.YOU_GONE)
       })
-      await game.startLevel(props.level.setupFileName)
+      await game.startLevel(props.level.setupFileName, lifetime.signal)
       if (!board.value) return
       board.value.appendChild(game.gameView)
       ready.value = true
       music.currentTime = 0
       playMusic()
     } catch (error) {
+      if (lifetime.signal.aborted) return
       console.error(error)
       failed.value = true
     }
@@ -175,6 +180,7 @@
 
   onMounted(load)
   onUnmounted(() => {
+    lifetime.abort()
     game?.pause()
     music.pause()
   })

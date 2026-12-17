@@ -28,7 +28,7 @@ export enum GameResult {
 export interface GameCore {
   gameView: HTMLCanvasElement
   move: (value: CommandType) => void
-  startLevel: (setupFileName: string) => Promise<void>
+  startLevel: (setupFileName: string, signal: AbortSignal) => Promise<void>
   pause: () => void
   resume: () => void
   setGameOverOutsideHandler: (handler: (gameResult: GameResult) => Promise<void>) => void

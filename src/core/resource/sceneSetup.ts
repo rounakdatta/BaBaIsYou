@@ -50,15 +50,15 @@ const convertToSceneSetup = (sceneSetupJson: SceneSetupJson): SceneSetup => {
   }
 }
 
-const loadSceneSetupJson = async (filePath: string): Promise<SceneSetupJson> => {
+const loadSceneSetupJson = async (filePath: string, signal: AbortSignal): Promise<SceneSetupJson> => {
   try {
-    const { data } = await axios.get(filePath)
+    const { data } = await axios.get(filePath, { signal })
     return data
   } catch (e) {
     throw new Error('Error occurred while loading JSON from local' + e)
   }
 }
 
-export const getSceneSetup = async (filePath: string): Promise<SceneSetup> => {
-  return convertToSceneSetup(await loadSceneSetupJson(filePath))
+export const getSceneSetup = async (filePath: string, signal: AbortSignal): Promise<SceneSetup> => {
+  return convertToSceneSetup(await loadSceneSetupJson(filePath, signal))
 }

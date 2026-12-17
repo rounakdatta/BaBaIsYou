@@ -8,7 +8,7 @@ import { createRuleController } from '@/core/controllers/rule'
 import { createRuleScanner } from '@/core/controllers/tools/ruleScanner'
 import { RESOURCE_LOCATION } from '@/core/app/configs'
 
-export const startLevel = async (setupFileName: string) => {
+export const startLevel = async (setupFileName: string, signal: AbortSignal) => {
   const stageBuilder = store.getStageBuilder()
 
   if (store.getDispatchServer()) {
@@ -16,7 +16,13 @@ export const startLevel = async (setupFileName: string) => {
     store.disposeDispatchServer()
   }
 
-  await store.loadResources(RESOURCE_LOCATION)
+  // Back can close a level before the phone finishes downloading it.
+  // Only the current page may replace the shared scene and controllers.
+  const [sceneSetup] = await Promise.all([
+    getSceneSetup(setupFileName, signal),
+    store.loadResources(RESOURCE_LOCATION)
+  ])
+  signal.throwIfAborted()
 
   const mapController = createMapController()
   store.setMapController(mapController)
@@ -34,9 +40,6 @@ export const startLevel = async (setupFileName: string) => {
 
   // remove container on stage.
   await stageBuilder.removeScene()
-
-  // fetch sceneSetup.
-  const sceneSetup = await getSceneSetup(setupFileName)
 
   // build the scene.
   await stageBuilder.addGameScene(sceneSetup)
@@ -59,19 +62,10 @@ export const setYouGoneOutsideHandler = (outsideHandler: (existYou: boolean) => 
 
 export const setGameOverOutsideHandler = (outsideHandler: (gameResult: GameResult) => Promise<void>): void => {
   gameOver = async (gameResult: GameResult) => {
-    const stageBuilder = store.getStageBuilder()
-
-    // stop command listen service.
-    store.disposeDispatchServer()
-
-    // wait a little time to perform an import event feeling. (?
+    const dispatcher = store.getDispatchServer()
+    dispatcher.disableService()
     await sleep(300)
-
-    // call outside layer.
-    await outsideHandler(gameResult)
-
-    // remove container on stage.
-    await stageBuilder.removeScene()
+    if (dispatcher === store.getDispatchServer()) await outsideHandler(gameResult)
   }
 }
 

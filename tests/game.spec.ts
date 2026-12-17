@@ -24,7 +24,7 @@ test('loads, pauses, restarts, and switches levels', async ({ page }) => {
   await page.keyboard.press('r')
   await expect(page.getByText('Are you sure you want to restart?')).toBeVisible()
   await page.getByRole('button', { name: 'Yes', exact: true }).click()
-  await expect(page.getByText('Are you sure you want to restart?')).toBeHidden()
+  await expect(canvas).toBeVisible()
 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Return to menu', exact: true }).click()
