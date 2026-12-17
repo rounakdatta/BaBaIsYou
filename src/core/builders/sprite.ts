@@ -1,7 +1,7 @@
 import { CreateThingTask, connectThingControllerTask } from '@/core/builders/tasks/sprite'
 import { isNone } from 'fp-ts/es6/Option'
 import type { Thing } from '@/core/things'
-import { getBlockSize } from '@/core/app/screen'
+import { BLOCK_SIZE } from '@/core/app/configs'
 import { store } from '@/core'
 import type { ThingSetupMap } from '@/core/types'
 
@@ -35,7 +35,6 @@ export class SpriteBuilderConcrete {
 
         // call a creation task to create Things and setup.
         const creationTask = new CreateThingTask()
-        const blockSize = getBlockSize()
         const { maxX, maxY } = store.getAppEdge()
         for (let i = 0; i < spriteAmountToCreate; i++) {
           const options = thingSetups[currentSetupIndex++]
@@ -45,7 +44,7 @@ export class SpriteBuilderConcrete {
             textures,
             options.defaultBlockX,
             options.defaultBlockY,
-            blockSize,
+            BLOCK_SIZE,
             maxX,
             maxY,
             options.defaultTowards

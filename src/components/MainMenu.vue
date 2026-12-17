@@ -1,64 +1,68 @@
 <template>
-  <div class='bg-gray-900 opacity-95 w-full h-full fixed z-30'>
-    <WinText v-if='mode===MenuType.WIN' class='w-full relative' />
-    <p v-if='mode===MenuType.RESTART' class='my-30 w-full text-white font-extrabold text-xl md:text-3xl text-center'>
-      ARE YOU SURE YOU WANT TO RESTART?
-    </p>
-    <div class='w-70 sm:w-60 relative mx-auto'>
-      <button
-        v-show='mode!==MenuType.WIN' ref='resumeButton'
-        class='opacity-100 my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-green-500 hover:bg-green-600 focus:ring-green-500 focus:ring-offset-blue-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-        type='button'
-        @click.prevent.stop='emit("resume")'>
-        {{ mode !== MenuType.RESTART ? 'RESUME' : 'No' }}
+  <dialog ref="dialog" aria-labelledby="menu-heading" @cancel.prevent="dismiss">
+    <h2 id="menu-heading">
+      <WinText v-if="mode === MenuType.WIN" />
+      <template v-else-if="mode === MenuType.RESTART">Are you sure you want to restart?</template>
+      <template v-else-if="mode === MenuType.YOU_GONE">No more You</template>
+      <template v-else>Paused</template>
+    </h2>
+    <div class="actions">
+      <button v-if="canResume" class="key primary" @click="emit('resume')">
+        {{ mode === MenuType.RESTART ? 'No' : 'Resume' }}
       </button>
-      <button
-        class='opacity-100 my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-green-500 hover:bg-green-600 focus:ring-green-500 focus:ring-offset-blue-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-        type='button'
-        @click.prevent.stop='emit("restart")'>
-        {{ mode !== MenuType.RESTART ? 'RESTART' : 'Yes' }}
+      <button class="key" :class="{ primary: !canResume }" @click="emit('restart')">
+        {{ mode === MenuType.RESTART ? 'Yes' : 'Restart' }}
       </button>
-      <button
-        v-show='mode!==MenuType.RESTART'
-        class='opacity-100 my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-green-500 hover:bg-green-600 focus:ring-green-500 focus:ring-offset-blue-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-        type='button'
-        @click.prevent.stop='emit("toMenu")'>
-        RETURN TO MENU
-      </button>
-      <button
-        v-show='mode!==MenuType.RESTART'
-        class='opacity-100 my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-green-500 hover:bg-green-600 focus:ring-green-500 focus:ring-offset-blue-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-        type='button'
-        @click.prevent.stop='emit("toHome")'>
-        RETURN TO HOME
-      </button>
+      <template v-if="mode !== MenuType.RESTART">
+        <button class="key" @click="emit('toMenu')">Return to menu</button>
+        <button class="key" @click="emit('toHome')">Return to home</button>
+      </template>
     </div>
-  </div>
+  </dialog>
 </template>
 
-<script lang='ts' setup>
-  import type { PropType } from 'vue'
-  import { defineAsyncComponent, ref } from 'vue'
+<script lang="ts" setup>
+  import { onMounted, ref } from 'vue'
   import { MenuType } from '@/types'
-  import { tryOnMounted } from '@vueuse/core'
+  import WinText from './WinText.vue'
 
-  const WinText = defineAsyncComponent(() => import('@/components/WinText.vue'))
-
+  const props = defineProps<{ mode: MenuType }>()
   const emit = defineEmits(['resume', 'restart', 'toMenu', 'toHome'])
+  const dialog = ref<HTMLDialogElement>()
+  const canResume = props.mode === MenuType.GENERAL || props.mode === MenuType.RESTART
 
-  const props = defineProps({
-    mode: {
-      type: String as PropType<MenuType>,
-      required: false,
-      default: MenuType.GENERAL
-    }
-  })
+  function dismiss() {
+    if (canResume) emit('resume')
+    else emit('toMenu')
+  }
 
-  const resumeButton = ref<HTMLButtonElement>({} as HTMLButtonElement)
-
-  tryOnMounted(() => {
-    if (props.mode !== MenuType.WIN) {
-      resumeButton.value.focus()
-    }
-  })
+  onMounted(() => dialog.value?.showModal())
 </script>
+
+<style lang="scss" scoped>
+  dialog {
+    width: min(92vw, 22rem);
+    max-height: 94dvh;
+    margin: auto;
+    padding: 1.25rem;
+    background: #1c1928;
+    color: white;
+    border-radius: 20px;
+    &::backdrop { background: #080713c9; }
+  }
+
+  h2 {
+    font-weight: 800;
+    font-size: 1.3rem;
+    text-align: center;
+    margin-bottom: 1rem;
+    :deep(img) { width: 100%; max-height: 25dvh; object-fit: contain; }
+  }
+
+  .actions { display: grid; gap: 0.75rem; }
+
+  @media (orientation: landscape) and (max-height: 420px) {
+    dialog { width: min(92vw, 30rem); padding: 1rem; }
+    .actions { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>

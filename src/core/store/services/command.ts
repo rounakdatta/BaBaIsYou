@@ -1,9 +1,7 @@
-import PriorityQueue from '@/core/data-structures/priorityQueue'
-import { MAX_COMMAND_AMOUNT, COMMAND_MIN_INTERVAL } from '@/core/app/configs'
-import { debounce } from '@/core/utils/debouncer'
 import mousetrap from 'mousetrap'
 import { none, some } from 'fp-ts/es6/Option'
 import type { Option } from 'fp-ts/es6/Option'
+import { MAX_COMMAND_AMOUNT } from '@/core/app/configs'
 import { ObservableSubject } from '@/core/observer/observable'
 import type { Observer } from '@/core/observer/observer'
 
@@ -11,17 +9,11 @@ export enum CommandType {
   UP = 'up',
   DOWN = 'down',
   LEFT = 'left',
-  RIGHT = 'right',
-  ESC = 'esc',
+  RIGHT = 'right'
 }
 
 export interface Command {
   readonly value: CommandType
-}
-
-export interface CommandPackage {
-  priority: number,
-  command: Command
 }
 
 export interface CommandService {
@@ -32,103 +24,41 @@ export interface CommandService {
   connectDispatchListener: (listener: Observer) => void
 }
 
-const commandPackages: Array<CommandPackage> = [
-  {
-    command: {
-      value: CommandType.UP
-    },
-    priority: 1
-  },
-  {
-    command: {
-      value: CommandType.DOWN
-    },
-    priority: 1
-  },
-  {
-    command: {
-      value: CommandType.LEFT
-    },
-    priority: 1
-  },
-  {
-    command: {
-      value: CommandType.RIGHT
-    },
-    priority: 1
-  }
-]
-
-const createCommandPrioritiesMap = (): Map<Command, number> => {
-  const commandPrioritiesMap: Map<Command, number> = new Map<Command, number>()
-  for (const commandPackage of commandPackages) {
-    commandPrioritiesMap.set(commandPackage.command, commandPackage.priority)
-  }
-
-  return commandPrioritiesMap
-}
-
 class CommandServiceConcrete implements CommandService {
-  private readonly _commandPackages: PriorityQueue<CommandPackage> = new PriorityQueue<CommandPackage>()
-  private readonly _commandPrioritiesMap: Map<Command, number> = createCommandPrioritiesMap()
-  private readonly _dispatchNotifier: ObservableSubject = new ObservableSubject()
-  private _commandWatchServiceStarted = false
-
-  private _judgementCommandPriority(command: Command): number {
-    const priority = this._commandPrioritiesMap.get(command)
-    if (typeof priority === 'undefined' || priority === undefined) throw new Error(`this command ${command} is not have any priority defined`)
-    if (priority === 0) return priority
-    return Date.now()
-  }
-
-  private get _size(): number {
-    return this._commandPackages.size()
-  }
+  private readonly _commands: Command[] = []
+  private readonly _dispatchNotifier = new ObservableSubject()
 
   public addCommand(command: Command): void {
-    if (this._size < MAX_COMMAND_AMOUNT) {
-      debounce(() => {
-        const priority = this._judgementCommandPriority(command)
-        this._commandPackages.add({
-          command,
-          priority
-        }, priority)
-        this._dispatchNotifier.setChanged()
-        this._dispatchNotifier.notifyObservers().then()
-      }, COMMAND_MIN_INTERVAL)()
-    }
+    if (this._commands.length >= MAX_COMMAND_AMOUNT) return
+    this._commands.push(command)
+    this._dispatchNotifier.setChanged()
+    void this._dispatchNotifier.notifyObservers()
   }
 
   public connectDispatchListener(listener: Observer): void {
+    // Only the current level owns the input queue.
+    this._dispatchNotifier.deleteObservers()
     this._dispatchNotifier.addObserver(listener)
   }
 
   public clearCommand(): void {
-    this._commandPackages.clear()
+    this._commands.length = 0
   }
 
   public nextCommand(): Option<Readonly<Command>> {
-    const commandPackage = this._commandPackages.poll()
-    if (!commandPackage) return none
-    return some(commandPackage.command)
+    const command = this._commands.shift()
+    return command ? some(command) : none
   }
 
   public initCommandWatchService(): void {
-    if (!this._commandWatchServiceStarted) {
-      for (const commandPackage of commandPackages) {
-        mousetrap.bind(commandPackage.command.value, () => this.addCommand(commandPackage.command))
-      }
-
-      // bind w, s, d, a for move
-      const secondKeyBoardCommands = ['w', 's', 'a', 'd'] // should be sorted like up, down, left, right
-      for (let i = 0; i < 4; i++) {
-        mousetrap.bind(secondKeyBoardCommands[i], () => this.addCommand(commandPackages[i].command))
-      }
-      this._commandWatchServiceStarted = true
+    const keys = { up: 'w', down: 's', left: 'a', right: 'd' }
+    for (const value of Object.values(CommandType)) {
+      mousetrap.bind([value, keys[value]], () => {
+        this.addCommand({ value })
+        return false
+      }, 'keydown')
     }
   }
 }
 
-export const createCommandService = (): CommandService => {
-  return new CommandServiceConcrete()
-}
+export const createCommandService = (): CommandService => new CommandServiceConcrete()

@@ -1,182 +1,281 @@
 <template>
-  <Menu
-    v-if='showMenu' :key='"menu"+menuKey' :mode='menuType'
-    @restart='restartGame'
-    @resume='handleEsc'
-    @to-menu='toMenu'
-    @to-home='toHome'
-  />
-  <NoYouAlertBar v-if='showNoYouAlertBar' :key='"alertBar"+alertBarKey' />
-  <div
-    id='game-layer'
-    class='
-       transform-gpu
-        flex
-        h-screen
-        justify-center
-        relative
-        bg-gray-900'>
+  <div class="play" @contextmenu.prevent>
+    <header>
+      <h1>{{ level.name }}</h1>
+      <nav aria-label="Game controls">
+        <button aria-label="Pause" title="Pause" :disabled="!ready" @click="pause()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4" /></svg>
+        </button>
+        <button aria-label="Restart level" title="Restart level" :disabled="!ready" @click="pause(MenuType.RESTART)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.4 7M4 4v6h6" /></svg>
+        </button>
+        <button :aria-label="muted ? 'Play music' : 'Mute music'" :disabled="!ready" @click="toggleMusic">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            <path v-if="muted" d="m16 10 5 5m0-5-5 5" />
+            <path v-else d="M16 9a5 5 0 0 1 0 6m3-9a10 10 0 0 1 0 12" />
+          </svg>
+        </button>
+        <button v-if="isSupported" :aria-label="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggle">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path v-if="isFullscreen" d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" />
+            <path v-else d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+
     <div
-      ref='gameLayer'
-      class='
-         game-layer
-         self-center'
-    />
+      id="game-layer"
+      ref="board"
+      @pointerdown="beginSwipe"
+      @pointerup="endSwipe"
+      @pointercancel="swipe = undefined"
+    >
+      <div v-if="failed" role="alert" class="error">
+        Couldn’t load this level.
+        <button class="key primary" @click="load">Try again</button>
+        <button class="key" @click="toMenu">Return to menu</button>
+      </div>
+      <p v-else-if="!ready" role="status">Loading…</p>
+    </div>
+
+    <div class="controls">
+      <MovePad v-if="ready" :key="menu" @move="move" />
+      <p v-if="ready">Swipe the board or hold an arrow</p>
+    </div>
   </div>
+
+  <Menu
+    v-if="menu"
+    :key="menu"
+    :mode="menu"
+    @restart="load"
+    @resume="resume"
+    @to-menu="toMenu"
+    @to-home="router.replace({ name: 'Home' })"
+  />
 </template>
 
-<script lang='ts' setup>
-  import { defineAsyncComponent, ref } from 'vue'
-  import { tryOnMounted, tryOnUnmounted } from '@vueuse/core'
-  import type { GameCore } from '@/core/types'
-  import { GameResult } from '@/core/types'
-  import type { ExtendedKeyboardEvent } from 'mousetrap'
-  import mousetrap from 'mousetrap'
-  import { useGlobalState } from '@/store'
+<script lang="ts" setup>
+  import { onMounted, onUnmounted, ref } from 'vue'
+  import { useEventListener, useFullscreen, useLocalStorage } from '@vueuse/core'
   import { useRouter } from 'vue-router'
+  import type { Level } from '@/assets/levels'
+  import { GameResult, type GameCore } from '@/core/types'
+  import { CommandType } from '@/core/store/services/command'
   import { MenuType } from '@/types'
-  import '@/assets/scss/shared/abscenter.scss'
+  import Menu from '@/components/MainMenu.vue'
+  import MovePad from '@/components/MovePad.vue'
 
-  const globalState = useGlobalState()
+  const props = defineProps<{ level: Level }>()
   const router = useRouter()
+  const { isSupported, isFullscreen, toggle } = useFullscreen(undefined, { autoExit: true })
+  const board = ref<HTMLElement>()
+  const ready = ref(false)
+  const failed = ref(false)
+  const menu = ref<MenuType>()
+  const muted = useLocalStorage('music-muted', false)
+  const music = new Audio()
+  music.loop = true
+  music.preload = 'none'
+  if (props.level.backgroundMusic) music.src = '/music/' + props.level.backgroundMusic
 
-  const gameLayer = ref<HTMLElement>({} as HTMLElement)
-
-  const showMenu = ref(false)
-  const showNoYouAlertBar = ref(false)
-
-  const menuKey = ref(0)
-  const alertBarKey = ref(0)
-
-  const menuType = ref(MenuType.GENERAL)
-
-  const Menu = defineAsyncComponent(() => import('@/components/MainMenu.vue'))
-  const NoYouAlertBar = defineAsyncComponent(() => import('@/components/NoYouAlertBar.vue'))
-
+  const lifetime = new AbortController()
   let game: GameCore
-  const audio = document.createElement('audio')
+  let swipe: PointerEvent | undefined
 
-  const gamePause = () => {
+  function move(direction: CommandType) {
+    if (ready.value && !menu.value) game.move(direction)
+  }
+
+  function beginSwipe(event: PointerEvent) {
+    swipe = undefined
+    if (!event.isPrimary || event.button !== 0 || !ready.value) return
+    board.value?.setPointerCapture(event.pointerId)
+    swipe = event
+  }
+
+  function endSwipe(event: PointerEvent) {
+    if (swipe?.pointerId !== event.pointerId) return
+    const dx = event.clientX - swipe.clientX
+    const dy = event.clientY - swipe.clientY
+    swipe = undefined
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return
+    if (Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? CommandType.LEFT : CommandType.RIGHT)
+    else move(dy < 0 ? CommandType.UP : CommandType.DOWN)
+  }
+
+  function playMusic() {
+    if (!muted.value && music.src && !document.hidden) {
+      music.play().catch(error => {
+        if (error.name !== 'AbortError') muted.value = true
+      })
+    }
+  }
+
+  function toggleMusic() {
+    muted.value = !muted.value
+    if (muted.value) music.pause()
+    else playMusic()
+  }
+
+  function pause(mode = MenuType.GENERAL) {
+    swipe = undefined
+    menu.value = mode
     game.pause()
+    music.pause()
   }
 
-  const gameResume = () => {
+  function resume() {
+    menu.value = undefined
     game.resume()
+    playMusic()
   }
 
-  const handleEsc = (event?: ExtendedKeyboardEvent) => {
-    event?.preventDefault()
-    event?.stopImmediatePropagation()
-    event?.stopPropagation()
-    menuKey.value++
-    showMenu.value = !showMenu.value
-    if (showMenu.value) {
-      gamePause()
-    } else {
-      gameResume()
-      menuType.value = MenuType.GENERAL
-    }
+  function toMenu() {
+    if (window.history.state?.back === '/levels') router.back()
+    else router.replace({ name: 'Level' })
   }
 
-  const handleR = (event: ExtendedKeyboardEvent) => {
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    event.stopPropagation()
-    menuType.value = MenuType.RESTART
-    menuKey.value++
-    gamePause()
-    showMenu.value = true
-  }
-
-  const setAudioSrc = (filename?: string) => {
-    const pathPrefix = '/music/'
-    audio.src = pathPrefix + (filename ?? '')
-    audio.loop = true
-  }
-
-  const startNewGame = async () => {
-    const setupFileName = globalState.value.currentLevel.setupFileName
-    if (!setupFileName) return
-    await game.startLevel(setupFileName.trim())
-    showNoYouAlertBar.value = false
-    mousetrap.bind('esc', handleEsc)
-    mousetrap.bind('r', handleR)
-    setAudioSrc(globalState.value.currentLevel.backgroundMusic)
+  async function load() {
+    game?.gameView.remove()
+    ready.value = false
+    failed.value = false
+    menu.value = undefined
     try {
-      await audio.play()
+      const { default: createGameCore } = await import('@/core')
+      game = await createGameCore()
+      if (!board.value) return
+      game.setGameOverOutsideHandler(async result => {
+        if (board.value && result === GameResult.WIN) pause(MenuType.WIN)
+      })
+      game.setYouGoneOutsideHandler(async exists => {
+        if (board.value && !exists) pause(MenuType.YOU_GONE)
+      })
+      await game.startLevel(props.level.setupFileName, lifetime.signal)
+      if (!board.value) return
+      board.value.appendChild(game.gameView)
+      ready.value = true
+      music.currentTime = 0
+      playMusic()
     } catch (error) {
-      // Restarting/navigation can interrupt playback; browsers may also block autoplay.
-      if (!(error instanceof DOMException) || !['AbortError', 'NotAllowedError'].includes(error.name)) {
-        throw error
-      }
+      if (lifetime.signal.aborted) return
+      console.error(error)
+      failed.value = true
     }
   }
 
-  const gameOver = async (result: GameResult) => {
-    switch (result) {
-      case GameResult.WIN:
-        menuType.value = MenuType.WIN
-        menuKey.value++
-        mousetrap.unbind(['esc', 'r'])
-        showMenu.value = true
-        audio.pause()
-        break
-      case GameResult.RESTART:
-        await startNewGame()
-        break
+  useEventListener(window, 'keydown', event => {
+    if (!ready.value || menu.value || event.repeat) return
+    if (event.key === 'Escape' || event.key.toLowerCase() === 'r') {
+      event.preventDefault()
+      pause(event.key === 'Escape' ? MenuType.GENERAL : MenuType.RESTART)
     }
-  }
-
-  const handleYouGone = async (existYou: boolean) => {
-    audio.pause()
-    if (!existYou) {
-      alertBarKey.value++
-    }
-    showNoYouAlertBar.value = !existYou
-  }
-
-  const prepareGame = () => {
-    game.setGameOverOutsideHandler(gameOver)
-    game.setYouGoneOutsideHandler(handleYouGone)
-
-    gameLayer.value.appendChild(
-      game.gameView
-    )
-  }
-
-  const restartGame = () => {
-    handleEsc()
-    startNewGame()
-  }
-
-  const toMenu = async () => {
-    audio.pause()
-    await router.replace({ name: 'Level' })
-  }
-
-  const toHome = async () => {
-    audio.pause()
-    await router.replace({ name: 'Home' })
-  }
-
-  tryOnMounted(async () => {
-    const { default: createGameCore } = await import('@/core')
-    game = await createGameCore()
-    prepareGame()
-    await startNewGame()
   })
 
-  tryOnUnmounted(() => {
+  useEventListener(document, 'visibilitychange', () => {
+    if (document.hidden && ready.value && !menu.value) pause()
+  })
+
+  onMounted(load)
+  onUnmounted(() => {
+    lifetime.abort()
     game?.pause()
-    audio.pause()
-    mousetrap.unbind(['esc', 'r'])
+    music.pause()
   })
 </script>
 
-<style lang='scss' scoped>
-  .game-layer {
-    max-height: min-content;
-    min-height: max-content;
-    height: min-content;
+<style scoped lang="scss">
+  .play {
+    height: 100%;
+    display: grid;
+    grid-template: "header" auto "board" minmax(0, 1fr) "controls" auto / minmax(0, 1fr);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 4px 16px;
+  }
+  h1 {
+    font-weight: 750;
+    line-height: 1.15;
+    font-size: clamp(0.85rem, 4vw, 1.1rem);
+  }
+  nav {
+    display: flex;
+    button {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      &:active { color: var(--gold); }
+    }
+    svg {
+      width: 23px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  #game-layer {
+    grid-area: board;
+    container-type: size;
+    display: grid;
+    place-items: center;
+    background: black;
+    :deep(canvas) {
+      display: block;
+      width: min(100cqw, 100cqh * var(--board-ratio));
+      height: auto;
+    }
+  }
+  .error { display: grid; gap: 12px; }
+  .controls {
+    grid-area: controls;
+    display: none;
+    text-align: center;
+    color: #cbc6d8;
+    font-size: 0.8125rem;
+    padding: clamp(12px, 4dvh, 40px) 8px;
+    p { margin-top: 1rem; }
+  }
+
+  @media (any-pointer: coarse), (max-width: 600px) {
+    .controls { display: block; }
+    @media (orientation: landscape) {
+      .play {
+        grid-template:
+          "board ." 1fr
+          "board header" auto
+          "board controls" auto
+          "board ." 1fr / minmax(0, 1fr) auto;
+      }
+      header {
+        flex-direction: column;
+        justify-content: end;
+        gap: 1.5dvh;
+        padding: 0 4px;
+      }
+      h1 { font-size: 0.875rem; }
+      .controls { padding: clamp(6px, 3dvh, 18px) 8px; }
+      .controls p { display: none; }
+      @media (max-height: 260px) {
+        h1 { display: none; }
+        .controls { padding-block: 2px; }
+      }
+    }
+    @media (max-height: 550px) {
+      .controls p { display: none; }
+    }
   }
 </style>

@@ -1,63 +1,72 @@
 <template>
-  <div class='bg-[#080808] h-full'>
-    <div
-      :style="{backgroundImage: animationBgStyleUrlValue}"
-      class='absolute bg-white h-full w-full opacity-70'
-    />
-    <header class='w-10/12 sm:w-9/12 lg:w-8/12 xl:w-7/12 2xl:w-6/12 h-auto relative header-img mx-auto'>
-      <img :src='babaBackgroundUrl' alt='' class='w-full' loading='lazy'>
-    </header>
-    <div class='w-30 sm:w-40 relative top-15/200 mx-auto'>
-      <router-link :to='{name: "Level"}'>
-        <button
-          class='my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-red-600 hover:bg-red-700 focus:ring-red-500 focus:ring-offset-red-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-          type='button'>
-          Start
-        </button>
-      </router-link>
-      <a href='https://babaiswiki.fandom.com/wiki/Baba_Is_You_Wiki' rel='noreferrer noopener' target='_blank'>
-        <button
-          class='my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-blue-600 hover:bg-blue-700 focus:ring-blue-500 focus:ring-offset-blue-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-          type='button'>
-          Wiki
-        </button>
-      </a>
-      <a href='https://github.com/Xanonymous-GitHub/BaBaIsYou' rel='noreferrer noopener' target='_blank'>
-        <button
-          class='my-10 py-1 px-2 sm:(py-2 px-4) flex justify-center items-center bg-gray-900 hover:bg-gray-700 focus:ring-gray-500 focus:ring-offset-gray-200 text-white w-full transition ease-in duration-200 text-center text-base font-semibold shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 rounded-lg '
-          type='button'>
-          GitHub
-        </button>
-      </a>
-    </div>
-    <footer class='bottom-5 absolute w-full select-none cursor-default'>
-      <p class='text-white text-center font-extrabold'>
-        Please play in desktop mode.
-      </p>
-      <p class='text-white text-center font-extrabold'>
-        Origin game created by ARVI TEIKARI
-      </p>
-      <p class='text-white text-center font-extrabold'>
-        Re-implemented by
-        <a href='https://xcc.tw' rel='noreferrer noopener' target='_blank' text-blue hover:text-lime>TU Xanonymous</a> &
-        <a href='https://ricky-hu.com' rel='noreferrer noopener' target='_blank' text-blue hover:text-lime>RickyHu</a>.
+  <div class="home">
+    <section>
+      <h1><img :src="logo" alt="Baba Is You"></h1>
+      <nav>
+        <router-link class="key primary" :to="{ name: 'Level' }">Start</router-link>
+        <div class="links">
+          <a href="https://babaiswiki.fandom.com/wiki/Baba_Is_You_Wiki" rel="noreferrer noopener" target="_blank">Wiki</a>
+          <a href="https://github.com/rounakdatta/BaBaIsYou" rel="noreferrer noopener" target="_blank">GitHub</a>
+        </div>
+      </nav>
+    </section>
+    <footer>
+      <p>Original game by Arvi Teikari</p>
+      <p>
+        Web version by
+        <a href="https://xcc.tw" rel="noreferrer noopener" target="_blank">TU Xanonymous</a> &amp;
+        <a href="https://ricky-hu.com" rel="noreferrer noopener" target="_blank">RickyHu</a>
       </p>
     </footer>
   </div>
 </template>
 
-<script lang='ts' setup>
-  import babaBackgroundUrl from '@/assets/images/BaBaIsYou.webp'
-  import animationBg from '../assets/images/animation-bg.webp'
-
-  const animationBgStyleUrlValue = `url('${animationBg}')`
+<script lang="ts" setup>
+  import logo from '@/assets/images/BaBaIsYou.webp'
 </script>
 
-<style lang='scss' scoped>
-  .header-img {
-    background-size: cover;
-    background-position: center center;
-    background-repeat: no-repeat;
-    top: 5%;
+<style lang="scss" scoped>
+  .home {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    background: linear-gradient(#09080e55, #09080e99 65%, #09080efa),
+      url('@/assets/images/animation-bg.webp') center, #080808;
+  }
+
+  section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1rem, 8vh, 5rem);
+    padding-block: 1rem;
+  }
+
+  img { width: min(90vw, 40rem, 115vh); }
+  nav { width: min(64vw, 14rem); }
+  .primary { font-size: 1.25rem; min-height: 56px; }
+  .links {
+    display: flex;
+    margin-top: 0.75rem;
+    font-weight: 700;
+    a { flex: 1; padding: 0.8rem 0; }
+  }
+
+  footer {
+    padding: 0.75rem;
+    color: #cdc9d6;
+    font-size: clamp(0.75rem, 3.5vw, 0.9rem);
+    line-height: 1.9;
+    a { color: white; text-decoration: underline; text-underline-offset: 3px; }
+  }
+
+  @media (orientation: landscape) and (max-height: 500px) {
+    section { flex-direction: row; gap: 6vw; }
+    img { width: 50vw; }
+    nav { width: min(32vw, 13rem); }
+    footer { padding: 0.25rem; }
   }
 </style>
