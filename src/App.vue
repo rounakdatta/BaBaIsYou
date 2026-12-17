@@ -1,7 +1,7 @@
 <template>
-  <router-view v-slot='{ Component, route }'>
-    <main :id='route.name?.toString()' class='h-full bg-white'>
-      <component :is='Component' />
+  <router-view v-slot="{ Component, route }">
+    <main :id="route.name?.toString()">
+      <component :is="Component" :key="route.path" />
     </main>
   </router-view>
 </template>

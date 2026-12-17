@@ -1,5 +1,5 @@
 import { ObservableSubject } from '../observer/observable'
-import { isNone, isSome, none, some } from 'fp-ts/es6/Option'
+import { isSome, none, some } from 'fp-ts/es6/Option'
 import type { Option } from 'fp-ts/es6/Option'
 import type { Instruction } from '@/core/instructions'
 import PriorityQueue from '@/core/data-structures/priorityQueue'
@@ -29,20 +29,13 @@ export class InstructionDispatchServerConcrete extends ObservableSubject {
     }
   }
 
-  private _setRunning() {
-    this._runningCommand = true
-  }
-
-  private _setNotRunning() {
-    this._runningCommand = false
-  }
-
   public enableService() {
     this._isActive = true
   }
 
   public disableService() {
     this._isActive = false
+    store.clearCommand()
   }
 
   private static _judgementInstructionPriority(instruction: Instruction): number {
@@ -77,31 +70,38 @@ export class InstructionDispatchServerConcrete extends ObservableSubject {
   }
 
   private async _run() {
-    const nextCommand = store.nextCommand()
-    if (!this._isActive || this._runningCommand) return
-    if (isNone(nextCommand)) return
-
-    this._setRunning()
-    this.setChanged()
-    await this.notifyObservers(nextCommand.value)
-    await this._executeInstructions()
-
-    if (this._needScanRule) {
-      store.getRuleController().refreshAll()
-      store.getScanner().findRulesFromMap(store.getAppEdge())
-      await store.getRuleController().processImmediateChanges()
-      this._needScanRule = false
+    if (!this._isActive) {
+      store.clearCommand()
+      return
     }
+    if (this._runningCommand) return
 
-    await this._executeInstructions()
-    const existYou = await store.getRuleController().checkYouExistsInLevel()
-    if (existYou !== this._existYou) {
-      this._existYou = existYou
-      setTimeout(() => {
-        youGone(this._existYou)
-      }, 2000)
+    this._runningCommand = true
+    try {
+      while (this._isActive) {
+        const nextCommand = store.nextCommand()
+        if (!isSome(nextCommand)) break
+        this.setChanged()
+        await this.notifyObservers(nextCommand.value)
+        await this._executeInstructions()
+
+        if (this._needScanRule) {
+          store.getRuleController().refreshAll()
+          store.getScanner().findRulesFromMap(store.getAppEdge())
+          await store.getRuleController().processImmediateChanges()
+          this._needScanRule = false
+        }
+
+        await this._executeInstructions()
+        const existYou = await store.getRuleController().checkYouExistsInLevel()
+        if (existYou !== this._existYou) {
+          this._existYou = existYou
+          await youGone(existYou)
+        }
+      }
+    } finally {
+      this._runningCommand = false
     }
-    this._setNotRunning()
   }
 }
 

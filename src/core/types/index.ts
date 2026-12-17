@@ -1,3 +1,4 @@
+import type { CommandType } from '@/core/store/services/command'
 import type { ThingSetup } from '@/core/types/things'
 import type { Species } from '@/core/resource'
 import type { CharacterType } from '@/core/types/characters'
@@ -25,7 +26,8 @@ export enum GameResult {
 }
 
 export interface GameCore {
-  gameView: HTMLCanvasElement,
+  gameView: HTMLCanvasElement
+  move: (value: CommandType) => void
   startLevel: (setupFileName: string) => Promise<void>
   pause: () => void
   resume: () => void

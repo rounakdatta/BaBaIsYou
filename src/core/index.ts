@@ -32,9 +32,19 @@ const gameCore = async (): Promise<GameCore> => {
   await initialization
   return {
     gameView: app.canvas,
-    startLevel,
-    pause,
-    resume,
+    move: (value) => store.addCommand({ value }),
+    async startLevel(file) {
+      await startLevel(file)
+      app.start()
+    },
+    pause() {
+      app.stop()
+      pause()
+    },
+    resume() {
+      resume()
+      app.start()
+    },
     setYouGoneOutsideHandler,
     setGameOverOutsideHandler
   }

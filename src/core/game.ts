@@ -77,7 +77,7 @@ export const setGameOverOutsideHandler = (outsideHandler: (gameResult: GameResul
 
 export const pause = () => {
   // stop command listen service.
-  store.disposeDispatchServer()
+  store.getDispatchServer()?.disableService()
 }
 
 export const resume = () => {

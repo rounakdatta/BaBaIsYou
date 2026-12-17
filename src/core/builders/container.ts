@@ -48,6 +48,7 @@ export class ContainerBuilderConcrete {
     const removeTask = new UnMountThingFromContainerTask()
     removeTask.setArgs(target, this.gameScene)
     await removeTask.execute()
+    target.stop()
   }
 }
 

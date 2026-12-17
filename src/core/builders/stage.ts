@@ -28,6 +28,8 @@ export class StageBuilderConcrete {
     const unMountTask = new UnmountContainerFromStageTask()
     unMountTask.setArgs(this._stage, targetScene)
     await unMountTask.execute()
+    // Animated sprites stay on the shared ticker even after being detached.
+    for (const child of targetScene.removeChildren()) child.destroy()
   }
 }
 
