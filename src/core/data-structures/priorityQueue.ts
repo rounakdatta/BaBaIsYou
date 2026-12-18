@@ -16,6 +16,12 @@ export default class PriorityQueue<T> extends MinHeap<T> {
     return this
   }
 
+  public override poll(): T | null {
+    const item = super.poll()
+    if (item !== null) this.priorities.delete(item)
+    return item
+  }
+
   public remove(item: T, customFindingComparator: Comparator): PriorityQueue<T> {
     super.remove(item, customFindingComparator)
     this.priorities.delete(item)

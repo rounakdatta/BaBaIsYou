@@ -1,4 +1,4 @@
-import type { CommandType } from '@/core/store/services/command'
+import type { Command } from '@/core/store/services/command'
 import type { ThingSetup } from '@/core/types/things'
 import type { Species } from '@/core/resource'
 import type { CharacterType } from '@/core/types/characters'
@@ -19,18 +19,16 @@ export interface SceneSetup {
   readonly thingsMap: ThingSetupMap
 }
 
-export enum GameResult {
-  WIN = 'WIN',
-  LEAVE = 'LEAVE',
-  RESTART = 'RESTART'
+export interface LevelEvents {
+  onWin: () => void
+  onLoss: () => void
+  onUndoChange: (available: boolean) => void
 }
 
 export interface GameCore {
   gameView: HTMLCanvasElement
-  move: (value: CommandType) => void
-  startLevel: (setupFileName: string, signal: AbortSignal) => Promise<void>
+  move: (value: Command['value']) => void
+  startLevel: (setupFileName: string, signal: AbortSignal, events: LevelEvents) => Promise<void>
   pause: () => void
   resume: () => void
-  setGameOverOutsideHandler: (handler: (gameResult: GameResult) => Promise<void>) => void
-  setYouGoneOutsideHandler: (handler: (existYou: boolean) => Promise<void>) => void
 }

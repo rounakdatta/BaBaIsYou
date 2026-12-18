@@ -108,8 +108,6 @@ class ThingControllerConcrete implements Observer {
         break
     }
 
-    store.getDispatchServer().needScanRule()
-
     this.addNewInstruction(newInstruction)
     this.pushInstructions()
   }

@@ -31,9 +31,14 @@ To know more about the rules, check out [Baba Is You Wiki](https://babaiswiki.fa
 ## Controls
 - On a phone, swipe the board once per move or tap an arrow. Hold an arrow to keep moving.
 - Use the toolbar to pause, restart, toggle music or enter fullscreen. Rotate the phone at any point to fit the board to the screen.
+- Tap **Undo** or press `Z` or Backspace to rewind a turn, even after losing control. Restart clears the undo history.
+- Tap **Wait** or press Space to let moving pieces take a turn while you stay put.
+- **Next level** advances after a win. Check marks and the solved count are saved in this browser.
 - `ESC`: Menu
 - `R`: Restart level
 - Arrow keys: Move up/down/left/right, you can also use W/A/S/D.
+
+The four bonus puzzles after the web levels are original layouts for this fork. You can open them directly from the level picker.
 
 ## Development
 

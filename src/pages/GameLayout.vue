@@ -3,6 +3,8 @@
     <header>
       <h1>{{ level.name }}</h1>
       <nav aria-label="Game controls">
+        <button class="shortcut" title="Undo (Z)" :disabled="!canUndo" @click="move('undo')">Undo</button>
+        <button class="shortcut" title="Wait (Space)" :disabled="!ready" @click="move('wait')">Wait</button>
         <button aria-label="Pause" title="Pause" :disabled="!ready" @click="pause()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4" /></svg>
         </button>
@@ -41,7 +43,7 @@
     </div>
 
     <div class="controls">
-      <MovePad v-if="ready" :key="menu" @move="move" />
+      <MovePad v-if="ready" :key="menu" :can-undo="canUndo" @move="move" />
       <p v-if="ready">Swipe the board or hold an arrow</p>
     </div>
   </div>
@@ -50,6 +52,10 @@
     v-if="menu"
     :key="menu"
     :mode="menu"
+    :can-undo="menu === MenuType.YOU_GONE && canUndo"
+    :can-advance="menu === MenuType.WIN && nextLevel <= levels.length"
+    @undo="undoLoss"
+    @next="router.replace({ name: 'Game', params: { id: nextLevel } })"
     @restart="load"
     @resume="resume"
     @to-menu="toMenu"
@@ -61,15 +67,19 @@
   import { onMounted, onUnmounted, ref } from 'vue'
   import { useEventListener, useFullscreen, useLocalStorage } from '@vueuse/core'
   import { useRouter } from 'vue-router'
-  import type { Level } from '@/assets/levels'
-  import { GameResult, type GameCore } from '@/core/types'
-  import { CommandType } from '@/core/store/services/command'
+  import levels, { type Level } from '@/assets/levels'
+  import { useSolvedLevels } from '@/progress'
+  import type { GameCore } from '@/core/types'
+  import { type Command, CommandType } from '@/core/store/services/command'
   import { MenuType } from '@/types'
   import Menu from '@/components/MainMenu.vue'
   import MovePad from '@/components/MovePad.vue'
 
   const props = defineProps<{ level: Level }>()
   const router = useRouter()
+  const nextLevel = Number(router.currentRoute.value.params.id) + 1
+  const solved = useSolvedLevels()
+  const canUndo = ref(false)
   const { isSupported, isFullscreen, toggle } = useFullscreen(undefined, { autoExit: true })
   const board = ref<HTMLElement>()
   const ready = ref(false)
@@ -81,11 +91,11 @@
   music.preload = 'none'
   if (props.level.backgroundMusic) music.src = '/music/' + props.level.backgroundMusic
 
-  const lifetime = new AbortController()
+  let lifetime = new AbortController()
   let game: GameCore
   let swipe: PointerEvent | undefined
 
-  function move(direction: CommandType) {
+  function move(direction: Command['value']) {
     if (ready.value && !menu.value) game.move(direction)
   }
 
@@ -133,12 +143,21 @@
     playMusic()
   }
 
+  function undoLoss() {
+    resume()
+    move('undo')
+  }
+
   function toMenu() {
     if (window.history.state?.back === '/levels') router.back()
     else router.replace({ name: 'Level' })
   }
 
   async function load() {
+    lifetime.abort()
+    lifetime = new AbortController()
+    const { signal } = lifetime
+    canUndo.value = false
     game?.gameView.remove()
     ready.value = false
     failed.value = false
@@ -147,27 +166,41 @@
       const { default: createGameCore } = await import('@/core')
       game = await createGameCore()
       if (!board.value) return
-      game.setGameOverOutsideHandler(async result => {
-        if (board.value && result === GameResult.WIN) pause(MenuType.WIN)
+      await game.startLevel(props.level.setupFileName, signal, {
+        onUndoChange: available => { canUndo.value = available },
+        onLoss: () => pause(MenuType.YOU_GONE),
+        onWin: () => {
+          solved.value[props.level.setupFileName] = true
+          pause(MenuType.WIN)
+        }
       })
-      game.setYouGoneOutsideHandler(async exists => {
-        if (board.value && !exists) pause(MenuType.YOU_GONE)
-      })
-      await game.startLevel(props.level.setupFileName, lifetime.signal)
       if (!board.value) return
       board.value.appendChild(game.gameView)
       ready.value = true
       music.currentTime = 0
       playMusic()
     } catch (error) {
-      if (lifetime.signal.aborted) return
+      if (signal.aborted) return
       console.error(error)
       failed.value = true
     }
   }
 
   useEventListener(window, 'keydown', event => {
-    if (!ready.value || menu.value || event.repeat) return
+    if (!ready.value || event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key.toLowerCase() === 'z' || event.key === 'Backspace') {
+      event.preventDefault()
+      if (menu.value === MenuType.YOU_GONE && canUndo.value) undoLoss()
+      else move('undo')
+      return
+    }
+    if (menu.value) return
+    if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault()
+      move('wait')
+      return
+    }
+    if (event.repeat) return
     if (event.key === 'Escape' || event.key.toLowerCase() === 'r') {
       event.preventDefault()
       pause(event.key === 'Escape' ? MenuType.GENERAL : MenuType.RESTART)
@@ -217,6 +250,11 @@
       height: 48px;
       &:active { color: var(--gold); }
     }
+    .shortcut {
+      width: 64px;
+      font-weight: 700;
+      &:disabled { opacity: 0.48; }
+    }
     svg {
       width: 23px;
       fill: none;
@@ -252,6 +290,7 @@
 
   @media (any-pointer: coarse), (max-width: 600px) {
     .controls { display: block; }
+    nav .shortcut { display: none; }
     @media (orientation: landscape) {
       .play {
         grid-template:

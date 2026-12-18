@@ -92,4 +92,11 @@ const gameLevels: Array<Level> = [
   }
 ]
 
-export default gameLevels
+export const bonusLevels: Level[] = [
+  { name: 'Passing Star', setupFileName: 'bonus01.json', backgroundMusic: 'bg_music_0.mp3' },
+  { name: 'One Way Fare', setupFileName: 'bonus02.json', backgroundMusic: 'bg_music_1.mp3' },
+  { name: 'Transfer Station', setupFileName: 'bonus03.json', backgroundMusic: 'bg_music_2.mp3' },
+  { name: 'Weight Exchange', setupFileName: 'bonus04.json', backgroundMusic: 'bg_music_3.mp3' }
+]
+
+export default [...gameLevels, ...bonusLevels]

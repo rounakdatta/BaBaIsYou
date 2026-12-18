@@ -43,6 +43,8 @@ export class TransformInstruction extends RawInstruction {
     // wait YOU finish move animations.
     await sleep(THING_MOVE_DURATION)
 
+    if (!this._subject.parent) return
+
     // change subject name
     const thingType = convertNounToCharacter(this._thingTypes.value[0] as NounType)
     this._subject.thingName = thingType as string
@@ -50,6 +52,7 @@ export class TransformInstruction extends RawInstruction {
     // change subject texture
     const species = getSpeciesByThingType(thingType)
     this._subject.textures = store.getAnimationTextures(species, this._subject.thingName)
+    this._subject.play()
   }
 
   public override async unperform() {

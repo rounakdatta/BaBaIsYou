@@ -13,7 +13,7 @@ export enum CommandType {
 }
 
 export interface Command {
-  readonly value: CommandType
+  readonly value: CommandType | 'wait' | 'undo'
 }
 
 export interface CommandService {
