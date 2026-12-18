@@ -10,7 +10,9 @@
       <button v-if="canResume" class="key primary" @click="emit('resume')">
         {{ mode === MenuType.RESTART ? 'No' : 'Resume' }}
       </button>
-      <button class="key" :class="{ primary: !canResume }" @click="emit('restart')">
+      <button v-if="canUndo" class="key primary" @click="emit('undo')">Undo last turn</button>
+      <button v-if="canAdvance" class="key primary" @click="emit('next')">Next level</button>
+      <button class="key" :class="{ primary: !canResume && !canUndo && !canAdvance }" @click="emit('restart')">
         {{ mode === MenuType.RESTART ? 'Yes' : 'Restart' }}
       </button>
       <template v-if="mode !== MenuType.RESTART">
@@ -26,8 +28,8 @@
   import { MenuType } from '@/types'
   import WinText from './WinText.vue'
 
-  const props = defineProps<{ mode: MenuType }>()
-  const emit = defineEmits(['resume', 'restart', 'toMenu', 'toHome'])
+  const props = defineProps<{ mode: MenuType, canUndo: boolean, canAdvance: boolean }>()
+  const emit = defineEmits(['resume', 'restart', 'toMenu', 'toHome', 'undo', 'next'])
   const dialog = ref<HTMLDialogElement>()
   const canResume = props.mode === MenuType.GENERAL || props.mode === MenuType.RESTART
 

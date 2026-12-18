@@ -3,7 +3,7 @@ import { createGameStore } from './store'
 import { createStageBuilder } from './builders/stage'
 import { createContainerBuilder } from './builders/container'
 import { createSpriteBuilder } from './builders/sprite'
-import { startLevel, setGameOverOutsideHandler, setYouGoneOutsideHandler, pause, resume } from '@/core/game'
+import { startLevel, pause, resume } from '@/core/game'
 import type { GameCore } from '@/core/types'
 import { appOptions } from './app/configs'
 
@@ -33,8 +33,8 @@ const gameCore = async (): Promise<GameCore> => {
   return {
     gameView: app.canvas,
     move: (value) => store.addCommand({ value }),
-    async startLevel(file, signal) {
-      await startLevel(file, signal)
+    async startLevel(file, signal, events) {
+      await startLevel(file, signal, events)
       app.start()
     },
     pause() {
@@ -44,9 +44,7 @@ const gameCore = async (): Promise<GameCore> => {
     resume() {
       resume()
       app.start()
-    },
-    setYouGoneOutsideHandler,
-    setGameOverOutsideHandler
+    }
   }
 }
 

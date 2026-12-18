@@ -19,6 +19,7 @@ export class Thing extends AnimatedSprite {
   private readonly _maxBlockY: number
   private readonly _blockSize: number
   private _towards: Direction
+  private _moveFrame = 0
   public thingController!: ThingController
 
   constructor(
@@ -88,23 +89,7 @@ export class Thing extends AnimatedSprite {
 
   public set blockX(x: number) {
     this._blockX = x
-    const currentX = { x: this.x }
-    const finalX = { x: (x + 0.5) * this._blockSize }
-
-    let animationId = 0
-
-    const tween = new Tween(currentX).to(finalX, THING_MOVE_DURATION)
-      .onUpdate(() => this.x = currentX.x)
-      .easing(Easing.Quadratic.Out)
-      .onComplete(() => cancelAnimationFrame(animationId))
-      .start()
-
-    const animate = (time: number) => {
-      animationId = requestAnimationFrame(animate)
-      tween.update(time)
-    }
-
-    animationId = requestAnimationFrame(animate)
+    this._animateMove()
   }
 
   public get blockY(): number {
@@ -113,23 +98,27 @@ export class Thing extends AnimatedSprite {
 
   public set blockY(y: number) {
     this._blockY = y
-    const currentY = { y: this.y }
-    const finalY = { y: (y + 0.5) * this._blockSize }
+    this._animateMove()
+  }
 
-    let animationId = 0
-
-    const tween = new Tween(currentY).to(finalY, THING_MOVE_DURATION)
+  private _animateMove() {
+    // Rapid input (including undo) retargets the current motion. A level
+    // switch can also destroy the sprite before the next animation frame.
+    cancelAnimationFrame(this._moveFrame)
+    const position = { x: this.x, y: this.y }
+    const target = {
+      x: (this._blockX + 0.5) * this._blockSize,
+      y: (this._blockY + 0.5) * this._blockSize
+    }
+    const tween = new Tween(position).to(target, THING_MOVE_DURATION)
       .easing(Easing.Quadratic.Out)
-      .onUpdate(() => this.y = currentY.y)
-      .onComplete(() => cancelAnimationFrame(animationId))
+      .onUpdate(() => this.position.set(position.x, position.y))
       .start()
 
     const animate = (time: number) => {
-      animationId = requestAnimationFrame(animate)
-      tween.update(time)
+      if (!this.destroyed && tween.update(time)) this._moveFrame = requestAnimationFrame(animate)
     }
-
-    animationId = requestAnimationFrame(animate)
+    this._moveFrame = requestAnimationFrame(animate)
   }
 
   public get thingName(): string {

@@ -1,14 +1,13 @@
 import { store } from '@/core'
 import { getSceneSetup } from '@/core/resource/sceneSetup'
-import type { GameResult } from '@/core/types'
-import { sleep } from '@/core/utils/time'
+import type { LevelEvents } from '@/core/types'
 import { createInstructionDispatchServer } from '@/core/controllers/dispatcher'
 import { createMapController } from '@/core/controllers/map'
 import { createRuleController } from '@/core/controllers/rule'
 import { createRuleScanner } from '@/core/controllers/tools/ruleScanner'
 import { RESOURCE_LOCATION } from '@/core/app/configs'
 
-export const startLevel = async (setupFileName: string, signal: AbortSignal) => {
+export const startLevel = async (setupFileName: string, signal: AbortSignal, events: LevelEvents) => {
   const stageBuilder = store.getStageBuilder()
 
   if (store.getDispatchServer()) {
@@ -34,7 +33,7 @@ export const startLevel = async (setupFileName: string, signal: AbortSignal) => 
   store.setScanner(scanner)
 
   // create a new dispatcher.
-  const dispatcher = createInstructionDispatchServer()
+  const dispatcher = createInstructionDispatchServer(events, signal)
   store.setDispatchServer(dispatcher)
   store.connectDispatchListener(dispatcher.commandListener)
 
@@ -49,24 +48,6 @@ export const startLevel = async (setupFileName: string, signal: AbortSignal) => 
 
   // start listen keyboard event
   store.initCommandWatchService()
-}
-
-export let gameOver: (gameResult: GameResult) => Promise<void>
-export let youGone: (existYou: boolean) => Promise<void>
-
-export const setYouGoneOutsideHandler = (outsideHandler: (existYou: boolean) => Promise<void>): void => {
-  youGone = async (existYou: boolean) => {
-    await outsideHandler(existYou)
-  }
-}
-
-export const setGameOverOutsideHandler = (outsideHandler: (gameResult: GameResult) => Promise<void>): void => {
-  gameOver = async (gameResult: GameResult) => {
-    const dispatcher = store.getDispatchServer()
-    dispatcher.disableService()
-    await sleep(300)
-    if (dispatcher === store.getDispatchServer()) await outsideHandler(gameResult)
-  }
 }
 
 export const pause = () => {

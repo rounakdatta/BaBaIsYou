@@ -9,6 +9,8 @@ export class DisappearInstruction extends RawInstruction {
     // wait until the subject has already encountered.
     await sleep(THING_MOVE_DURATION)
 
+    if (!this._subject.parent) return
+
     // stop subject's controller
     this._subject.thingController.disconnect()
 

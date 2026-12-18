@@ -5,8 +5,7 @@ import {
   canBePushed,
   prepareMutualDestroyActions,
   preparePushActions,
-  prepareSingleDestroyActions,
-  prepareWinActions
+  prepareSingleDestroyActions
 } from '@/core/things/actions'
 import type { ThingController } from '@/core/controllers/thing'
 import { store } from '@/core'
@@ -25,22 +24,6 @@ export const generalHandleEncounterMixin = async (subject: Thing, visitor: Thing
   const visitorIsFloat = ruleController.$is(visitor, PropertyType.FLOAT)
 
   const isSameFloatStatus = Boolean(subjectIsFloat === visitorIsFloat)
-
-  // handle WIN
-  const subjectIsWin = ruleController.$is(subject, PropertyType.WIN)
-  const visitorIsWin = ruleController.$is(visitor, PropertyType.WIN)
-
-  if ((subjectIsYou && subjectIsWin) || (visitorIsYou && visitorIsWin)) {
-    prepareWinActions(subject, thingController)
-    return result
-  }
-
-  if (subjectIsFloat === visitorIsFloat) {
-    if ((subjectIsWin && visitorIsYou) || (visitorIsWin && subjectIsYou)) {
-      prepareWinActions(subject, thingController)
-      return result
-    }
-  }
 
   // handle PUSH
   const isPush = ruleController.$is(subject, PropertyType.PUSH)

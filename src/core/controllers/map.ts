@@ -4,7 +4,7 @@ import type { Edge } from '@/core/store/services/screen'
 import type { Option, Some } from 'fp-ts/es6/Option'
 import { isNone, isSome, none, some } from 'fp-ts/es6/Option'
 import type { ThingType } from '@/core/types'
-import type { FeatureCondition } from '@/core/controllers/rule'
+import type { FeatureCondition, RuleController } from '@/core/controllers/rule'
 import { TransformInstruction } from '@/core/instructions/transform'
 import { PropertyType } from '@/core/types/properties'
 import {
@@ -41,7 +41,7 @@ export interface MapController {
   whoNearMe: (subject: Thing) => Neighbor
   appendTransformInstructions: (changeFeatures: Map<ThingType, Array<FeatureCondition>>) => Promise<void>
   processMoveInstructions: (moveFeatures: Map<ThingType, Array<FeatureCondition>>) => Promise<void>
-  checkYouExistsInMap: (youThings: Array<ThingType>) => Promise<boolean>
+  outcome: (rules: RuleController) => 'win' | 'loss' | 'playing'
   clean: () => void
   changeMapSize: (mapEdge: Edge) => void
 }
@@ -299,20 +299,24 @@ class MapControllerConcrete implements MapController {
     }
   }
 
-  public async checkYouExistsInMap(youThings: Array<ThingType>): Promise<boolean> {
-    for (let x = 0; x <= this.maxX; x++) {
-      for (let y = 0; y <= this.maxY; y++) {
-        const block = this._gameMap[x][y]
-        if (isNone(block)) continue
-
-        for (const thing of block.value) {
-          if (youThings.includes(thing.thingName as ThingType)) {
-            return true
-          }
+  // Evaluate the settled board. A goal can become active under a player,
+  // move away, or disappear, without the player walking into it.
+  public outcome(rules: RuleController) {
+    let hasPlayer = false
+    for (const column of this._gameMap) {
+      for (const cell of column) {
+        if (isNone(cell)) continue
+        for (const piece of cell.value) {
+          if (!rules.$is(piece, PropertyType.YOU) && !rules.$is(piece, PropertyType.YOU2)) continue
+          hasPlayer = true
+          const floating = rules.$is(piece, PropertyType.FLOAT)
+          if (cell.value.some(target =>
+            rules.$is(target, PropertyType.WIN) && rules.$is(target, PropertyType.FLOAT) === floating
+          )) return 'win'
         }
       }
     }
-    return false
+    return hasPlayer ? 'playing' : 'loss'
   }
 
   public clean(): void {
